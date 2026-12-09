@@ -140,14 +140,24 @@ export function buildPoUploadBatchCard(payload: PoUploadBatchPayload): Attachmen
   }
 
   if (hasErrors) {
-    const errorLines = errors.map(e => {
-      const reason = e.error.length > 100 ? e.error.slice(0, 100) + '…' : e.error;
-      return `🗂️ \`${e.po_ref}\` — ${reason}`;
-    });
     body.push(
       { type: 'TextBlock', text: '🗂️ BUFFERED (Business Central — needs /reconcile)', size: 'Small', weight: 'Bolder', color: 'attention', spacing: 'Medium', separator: true },
-      { type: 'TextBlock', text: truncatedList(errorLines).join('\n\n'), wrap: true, size: 'Small', spacing: 'Small' },
     );
+    if (label === 'POUL SO Reprocess-Buffer') {
+      // Reprocess-Buffer runs the WHOLE buffer, not just this run's targets — errors
+      // here is mostly pre-existing backlog, not new failures, so a per-PO list would
+      // flood the card with unrelated history. A count is what's actually actionable.
+      body.push({
+        type: 'TextBlock', text: `${errors.length} PO(s) still buffered, pending reconciliation.`,
+        wrap: true, size: 'Small', spacing: 'Small',
+      });
+    } else {
+      const errorLines = errors.map(e => {
+        const reason = e.error.length > 100 ? e.error.slice(0, 100) + '…' : e.error;
+        return `🗂️ \`${e.po_ref}\` — ${reason}`;
+      });
+      body.push({ type: 'TextBlock', text: truncatedList(errorLines).join('\n\n'), wrap: true, size: 'Small', spacing: 'Small' });
+    }
   }
 
   const action = hasErrors ? reconcileAction() : null;
