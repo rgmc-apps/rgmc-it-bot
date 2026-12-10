@@ -186,7 +186,7 @@ export class RgmcItBot extends TeamsActivityHandler {
           break;
         }
 
-        // `subscribe po-all|po-bc|po-buffer` — a separate notification group
+        // `subscribe po-all|po-bc|po-buffer|po-uploads-today` — a separate notification group
         // (PO uploads from rgmc-worker-pool), routed before the ticket-event path
         // below since it has its own table/flags and no department/category filters.
         const requestedPoEvents = args.filter(a => PO_EVENT_KEYWORDS.has(a));
@@ -217,8 +217,8 @@ export class RgmcItBot extends TeamsActivityHandler {
 
         if (eventArgs.length > 0 && requestedEvents.length === 0) {
           await context.sendActivity(pick([
-            `Hmm, hindi ko kilala ang event na yan. 🤔 Valid options:\n• \`subscribe\` — new issues only\n• \`subscribe all\` — all ticket events\n• \`subscribe created updated resolved\` — mix and match\n• \`subscribe department <DEPT>\` — filter by department\n• \`subscribe category <CATEGORY>\` — filter by request category\n• \`subscribe po-all\` / \`po-bc\` / \`po-buffer\` — PO upload notifications (separate group)`,
-            `Ay, mali ang event name. 😅 Gamitin:\n• \`subscribe\` — new issues only\n• \`subscribe all\` — lahat ng events\n• \`subscribe department IT\` — IT department lang\n• \`subscribe category Software/Application\` — category lang\n• \`subscribe po-all\` / \`po-bc\` / \`po-buffer\` — PO upload notifications (separate group)`,
+            `Hmm, hindi ko kilala ang event na yan. 🤔 Valid options:\n• \`subscribe\` — new issues only\n• \`subscribe all\` — all ticket events\n• \`subscribe created updated resolved\` — mix and match\n• \`subscribe department <DEPT>\` — filter by department\n• \`subscribe category <CATEGORY>\` — filter by request category\n• \`subscribe po-all\` / \`po-bc\` / \`po-buffer\` / \`po-uploads-today\` — PO upload notifications (separate group)`,
+            `Ay, mali ang event name. 😅 Gamitin:\n• \`subscribe\` — new issues only\n• \`subscribe all\` — lahat ng events\n• \`subscribe department IT\` — IT department lang\n• \`subscribe category Software/Application\` — category lang\n• \`subscribe po-all\` / \`po-bc\` / \`po-buffer\` / \`po-uploads-today\` — PO upload notifications (separate group)`,
           ]));
           return;
         }

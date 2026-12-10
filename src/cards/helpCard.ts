@@ -179,6 +179,11 @@ export function buildHelpCard(): Attachment {
         'good',
       ),
       cmdRow(
+        'subscribe po-uploads-today',
+        'Daily 6am digest of every PO uploaded since yesterday and its handoff status.',
+        'good',
+      ),
+      cmdRow(
         'unregister po',
         'Stop receiving PO upload notifications in this channel.',
         'attention',

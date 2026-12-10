@@ -183,6 +183,7 @@ export async function subscribePoUploadChannel(params: {
   channelName: string | null;
   notifyPoBc: boolean;
   notifyPoBuffer: boolean;
+  notifyPoUploadsToday: boolean;
 }): Promise<PoUploadSubscription | null> {
   const { data, error } = await db
     .from('po_upload_subscriptions')
@@ -195,6 +196,7 @@ export async function subscribePoUploadChannel(params: {
       channel_name: params.channelName,
       notify_po_bc: params.notifyPoBc,
       notify_po_buffer: params.notifyPoBuffer,
+      notify_po_uploads_today: params.notifyPoUploadsToday,
       updated_at: new Date().toISOString(),
     }, { onConflict: 'channel_id' })
     .select()

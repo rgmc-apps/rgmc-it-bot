@@ -9,10 +9,11 @@ import {
   notifyPoUploadBatch,
   notifyPoUploadUnmatched,
   notifyBcRetrigger,
+  notifyPoUploadsToday,
 } from '../services/notificationService';
 import {
   NotifyTicketPayload, NotifyOutagePayload, MentionPayload, AssignmentPayload,
-  PoUploadBatchPayload, PoUploadUnmatchedPayload, BcRetriggerPayload,
+  PoUploadBatchPayload, PoUploadUnmatchedPayload, BcRetriggerPayload, PoUploadsTodayPayload,
 } from '../types';
 import { config } from '../config';
 
@@ -196,6 +197,30 @@ export function createWebhookRouter(adapter: CloudAdapter): Router {
       res.json({ success: true, message: 'Notification dispatched' });
     } catch (err) {
       console.error('bc-retrigger notify error:', err);
+      res.status(500).json({ error: 'Failed to dispatch notification' });
+    }
+  });
+
+  /**
+   * POST /api/notify/po-uploads-today
+   * Called by rgmc-worker-pool's so_import_worker.py (bot_notify.notify_uploads_today)
+   * — a Cloud Scheduler digest (6am Asia/Manila) of every PO uploaded since yesterday
+   * and its handoff status, routed to channels subscribed via `subscribe po-uploads-today`
+   * (or `po-all`).
+   *
+   * Body: PoUploadsTodayPayload
+   */
+  router.post('/po-uploads-today', async (req: Request, res: Response) => {
+    const payload = req.body as PoUploadsTodayPayload;
+    if (!payload?.companies) {
+      res.status(400).json({ error: 'Missing companies in payload' });
+      return;
+    }
+    try {
+      await notifyPoUploadsToday(payload, adapter);
+      res.json({ success: true, message: 'Notification dispatched' });
+    } catch (err) {
+      console.error('po-uploads-today notify error:', err);
       res.status(500).json({ error: 'Failed to dispatch notification' });
     }
   });

@@ -65,6 +65,7 @@ export interface PoUploadSubscription {
   channel_name: string | null;
   notify_po_bc: boolean;
   notify_po_buffer: boolean;
+  notify_po_uploads_today: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -131,6 +132,36 @@ export interface BcRetriggerPayload {
   // summary dict shape was returned — passed through as-is, not reshaped.
   summary: Record<string, number>;
   requested_by: { name?: string; email?: string; department?: string; company?: string };
+}
+
+// ── Daily PO upload status check (rgmc-worker-pool's so_import_worker.py,
+// _run_daily_upload_check / bot_notify.notify_uploads_today) — a Cloud Scheduler
+// digest (6am Asia/Manila), distinct from po.batch/po.unmatched above which fire per
+// upload run. bc_company null means this source company has no BC company configured
+// at all (e.g. MTC) — permanently pending by design, not a failure.
+
+export interface PoUploadsTodayBufferedPo {
+  po_ref: string;
+  customer_name: string;
+  last_error: string;
+}
+
+export interface PoUploadsTodayCompanyResult {
+  company_name: string;
+  bc_company: string | null;
+  total: number;
+  in_bc: number;
+  buffered: number;
+  not_yet_processed: number;
+  buffered_pos: PoUploadsTodayBufferedPo[];
+  not_yet_processed_pos: string[];
+}
+
+export interface PoUploadsTodayPayload {
+  event: 'po.uploads_today';
+  date_from: string;
+  date_to: string;
+  companies: PoUploadsTodayCompanyResult[];
 }
 
 export interface RegistrationCode {

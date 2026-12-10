@@ -82,13 +82,20 @@ CREATE TABLE IF NOT EXISTS public.po_upload_subscriptions (
     team_id             TEXT,
     channel_name        TEXT,
 
-    -- Event toggles — po-all sets both true; po-bc/po-buffer set one at a time.
+    -- Event toggles — po-all sets all three true; po-bc/po-buffer/po-uploads-today set
+    -- one at a time.
     notify_po_bc        BOOLEAN     NOT NULL DEFAULT true,   -- at least one order reached BC
     notify_po_buffer     BOOLEAN     NOT NULL DEFAULT true,   -- at least one PO couldn't resolve, buffered for /reconcile
+    notify_po_uploads_today BOOLEAN NOT NULL DEFAULT false,  -- 6am Cloud Scheduler digest of yesterday-to-now uploads
 
     created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- Table already existed in production before notify_po_uploads_today was added —
+-- CREATE TABLE IF NOT EXISTS above only covers a fresh install.
+ALTER TABLE public.po_upload_subscriptions
+    ADD COLUMN IF NOT EXISTS notify_po_uploads_today BOOLEAN NOT NULL DEFAULT false;
 
 CREATE INDEX IF NOT EXISTS idx_po_upload_subs_channel_id ON public.po_upload_subscriptions (channel_id);
 

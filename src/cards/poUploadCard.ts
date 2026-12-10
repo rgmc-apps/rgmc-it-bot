@@ -1,5 +1,8 @@
 import { Attachment, CardFactory } from 'botbuilder';
-import { BcRetriggerPayload, PoUploadBatchPayload, PoUploadOrderResult, PoUploadUnmatchedPayload } from '../types';
+import {
+  BcRetriggerPayload, PoUploadBatchPayload, PoUploadOrderResult, PoUploadUnmatchedPayload,
+  PoUploadsTodayPayload,
+} from '../types';
 import { config } from '../config';
 
 type ContainerStyle = 'default' | 'emphasis' | 'good' | 'attention' | 'warning';
@@ -211,6 +214,88 @@ export function buildPoUploadUnmatchedCard(payload: PoUploadUnmatchedPayload): A
     version: '1.4',
     body,
     actions: [],
+  };
+
+  return CardFactory.adaptiveCard(card);
+}
+
+// ── Daily upload status check (rgmc-worker-pool's so_import_worker.py,
+// bot_notify.notify_uploads_today) — a Cloud Scheduler digest (6am Asia/Manila), not a
+// per-run batch outcome. ─────────────────────────────────────────────────────────
+
+export function buildPoUploadsTodayCard(payload: PoUploadsTodayPayload): Attachment {
+  const { date_from, date_to, companies } = payload;
+  const bcCompanies = companies.filter(c => c.bc_company);
+  const pendingCompanies = companies.filter(c => !c.bc_company);
+
+  const totalPos = companies.reduce((n, c) => n + c.total, 0);
+  const totalBuffered = bcCompanies.reduce((n, c) => n + c.buffered, 0);
+  const totalNotYetProcessed = bcCompanies.reduce((n, c) => n + c.not_yet_processed, 0);
+  const needsAttention = totalBuffered > 0 || totalNotYetProcessed > 0;
+
+  const style: ContainerStyle = needsAttention ? 'warning' : 'good';
+
+  const companyLines = companies.map(c => {
+    if (!c.bc_company) {
+      return `${c.company_name}: ${c.total} PO(s) — _no BC company configured, permanently pending_`;
+    }
+    return `${c.company_name} (${c.bc_company}): ${c.total} total — ${c.in_bc} in BC, ${c.buffered} buffered, ${c.not_yet_processed} not yet processed`;
+  });
+
+  const body: object[] = [
+    {
+      type:  'Container',
+      style,
+      bleed: true,
+      items: [
+        { type: 'TextBlock', text: '📬  POUL SO DAILY UPLOAD CHECK', size: 'Small', weight: 'Bolder', spacing: 'None' },
+        { type: 'TextBlock', text: `${totalPos} PO(s) since ${date_from.slice(0, 10)}`, size: 'Large', weight: 'Bolder', spacing: 'None', wrap: true },
+        {
+          type:     'TextBlock',
+          text:     `${totalBuffered} buffered  •  ${totalNotYetProcessed} not yet processed  •  through ${date_to.slice(0, 16).replace('T', ' ')}`,
+          size:     'Small',
+          isSubtle: true,
+          spacing:  'None',
+        },
+      ],
+    },
+    { type: 'TextBlock', text: companyLines.join('\n\n'), wrap: true, size: 'Small', spacing: 'Medium' },
+  ];
+
+  for (const c of bcCompanies) {
+    if (c.buffered_pos.length) {
+      body.push(
+        { type: 'TextBlock', text: `🗂️ BUFFERED — ${c.company_name}`, size: 'Small', weight: 'Bolder', color: 'attention', spacing: 'Medium', separator: true },
+        {
+          type: 'TextBlock',
+          text: truncatedList(c.buffered_pos.map(p => `\`${p.po_ref}\` (${p.customer_name}) — ${p.last_error.length > 100 ? p.last_error.slice(0, 100) + '…' : p.last_error}`)).join('\n\n'),
+          wrap: true, size: 'Small', spacing: 'Small',
+        },
+      );
+    }
+    if (c.not_yet_processed_pos.length) {
+      body.push(
+        { type: 'TextBlock', text: `⏳ NOT YET PROCESSED — ${c.company_name}`, size: 'Small', weight: 'Bolder', color: 'attention', spacing: 'Medium', separator: true },
+        { type: 'TextBlock', text: truncatedList(c.not_yet_processed_pos.map(r => `\`${r}\``)).join(', '), wrap: true, size: 'Small', spacing: 'Small' },
+      );
+    }
+  }
+
+  if (pendingCompanies.length) {
+    body.push({
+      type: 'TextBlock',
+      text: `_${pendingCompanies.map(c => c.company_name).join(', ')} — no BC company configured, expected, not a failure._`,
+      wrap: true, size: 'Small', isSubtle: true, spacing: 'Medium',
+    });
+  }
+
+  const action = needsAttention ? reconcileAction() : null;
+
+  const card = {
+    type:    'AdaptiveCard',
+    version: '1.4',
+    body,
+    actions: action ? [action] : [],
   };
 
   return CardFactory.adaptiveCard(card);

@@ -248,7 +248,7 @@ export async function getChannelStatus(context: TurnContext): Promise<string> {
 
 // ── PO upload notifications (separate group from ticket subscriptions above) ──
 
-export const PO_EVENT_KEYWORDS = new Set(['po-all', 'po-bc', 'po-buffer']);
+export const PO_EVENT_KEYWORDS = new Set(['po-all', 'po-bc', 'po-buffer', 'po-uploads-today']);
 
 export async function subscribePoUploads(
   context: TurnContext,
@@ -271,6 +271,7 @@ export async function subscribePoUploads(
   const wantsAll = events.includes('po-all');
   const notifyPoBc = wantsAll || events.includes('po-bc');
   const notifyPoBuffer = wantsAll || events.includes('po-buffer');
+  const notifyPoUploadsToday = wantsAll || events.includes('po-uploads-today');
 
   const conversationRef = TurnContext.getConversationReference(activity);
   const teamId      = (teamsData?.['team']   as { id?: string }   | undefined)?.id   || null;
@@ -286,6 +287,7 @@ export async function subscribePoUploads(
     channelName,
     notifyPoBc,
     notifyPoBuffer,
+    notifyPoUploadsToday,
   });
 
   if (!subscription) {
@@ -295,6 +297,7 @@ export async function subscribePoUploads(
   const eventList: string[] = [];
   if (notifyPoBc)     eventList.push('📦 Handoff to BC (at least one order reached Business Central)');
   if (notifyPoBuffer)  eventList.push('🗂️ Buffered (a PO couldn\'t resolve, needs /reconcile)');
+  if (notifyPoUploadsToday) eventList.push('📬 Daily upload status check (6am Asia/Manila digest)');
 
   return {
     success: true,
@@ -338,7 +341,7 @@ export async function getPoUploadStatus(context: TurnContext): Promise<string> {
 
   const sub = await getPoUploadSubscriptionByChannelId(channelId);
   if (!sub) {
-    return '📭 This channel is **not subscribed** to PO upload notifications.\n\nRun `@RGMC IT Bot subscribe po-all` (or `po-bc` / `po-buffer`) to start.';
+    return '📭 This channel is **not subscribed** to PO upload notifications.\n\nRun `@RGMC IT Bot subscribe po-all` (or `po-bc` / `po-buffer` / `po-uploads-today`) to start.';
   }
 
   return [
@@ -346,6 +349,7 @@ export async function getPoUploadStatus(context: TurnContext): Promise<string> {
     `• Created: ${new Date(sub.created_at).toLocaleDateString()}`,
     `• Handoff to BC: ${sub.notify_po_bc ? '✅' : '❌'}`,
     `• Buffered (needs /reconcile): ${sub.notify_po_buffer ? '✅' : '❌'}`,
+    `• Daily upload status check: ${sub.notify_po_uploads_today ? '✅' : '❌'}`,
   ].join('\n');
 }
 

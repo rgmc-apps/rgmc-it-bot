@@ -5,10 +5,13 @@ import { buildTicketCreatedCard, buildTicketUpdatedCard } from '../cards/ticketC
 import { buildOutageCard } from '../cards/outageCard';
 import { buildMentionCard } from '../cards/mentionCard';
 import { buildAssignmentCard } from '../cards/assignmentCard';
-import { buildBcRetriggerCard, buildPoUploadBatchCard, buildPoUploadUnmatchedCard } from '../cards/poUploadCard';
+import {
+  buildBcRetriggerCard, buildPoUploadBatchCard, buildPoUploadUnmatchedCard, buildPoUploadsTodayCard,
+} from '../cards/poUploadCard';
 import {
   Ticket, TicketChanges, Outage, MentionPayload, AssignmentPayload,
   PoUploadBatchPayload, PoUploadUnmatchedPayload, PoUploadSubscription, BcRetriggerPayload,
+  PoUploadsTodayPayload,
 } from '../types';
 import { config } from '../config';
 
@@ -142,6 +145,20 @@ export async function notifyBcRetrigger(payload: BcRetriggerPayload, adapter: Cl
   await Promise.allSettled(
     subscriptions
       .filter((s) => s.notify_po_bc)
+      .map((s) => sendToSubscription(adapter, s, card))
+  );
+}
+
+export async function notifyPoUploadsToday(payload: PoUploadsTodayPayload, adapter: CloudAdapter): Promise<void> {
+  const subscriptions = await getAllPoUploadSubscriptions();
+  const card = buildPoUploadsTodayCard(payload);
+
+  // Separate flag from notify_po_bc/notify_po_buffer — this is a once-a-day digest,
+  // not a per-run batch outcome, so a channel subscribed to po-bc/po-buffer alone
+  // shouldn't also get woken up by it every morning.
+  await Promise.allSettled(
+    subscriptions
+      .filter((s) => s.notify_po_uploads_today)
       .map((s) => sendToSubscription(adapter, s, card))
   );
 }
